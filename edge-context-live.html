@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edge Context · GOLD — Live</title>
+<style>
+  :root{
+    --bg:#080b0d;--card:#0d1418;--card2:#101a1f;--line:#1c2a30;--line2:#243640;
+    --txt:#dfe7ec;--muted:#6f7e86;--muted2:#566169;
+    --green:#3fb950;--green-dim:#2ea043;--green-bg:rgba(63,185,80,.12);--green-glow:rgba(63,185,80,.22);
+    --red:#f06767;--red-dim:#da3633;--red-bg:rgba(240,103,103,.10);
+    --amber:#c9a227;--amber-bg:rgba(201,162,39,.10);--teal:#2bb1a8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Thai","Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;font-size:14px;line-height:1.45}
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px}
+
+  /* live status strip */
+  .livebar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    margin-bottom:12px;font-size:12px}
+  .dotline{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  .src{display:inline-flex;align-items:center;gap:6px;color:var(--muted)}
+  .src .s{width:8px;height:8px;border-radius:50%;background:var(--muted2);flex:none}
+  .src.on .s{background:var(--green);box-shadow:0 0 7px var(--green-glow)}
+  .src.off .s{background:var(--red)}
+  .src.wait .s{background:var(--amber);animation:pulse 1.1s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .livebar .upd{color:var(--muted2);font-size:11.5px}
+
+  .dash{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .topbar{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;gap:12px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:600;letter-spacing:.2px}
+  .brand .dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--teal);display:inline-block;position:relative}
+  .brand .dot::after{content:"";position:absolute;inset:2px;border-radius:50%;background:linear-gradient(135deg,var(--teal),transparent)}
+  .i{display:inline-flex;width:14px;height:14px;border:1px solid var(--muted2);border-radius:50%;color:var(--muted2);
+    font-size:9px;align-items:center;justify-content:center;font-style:italic;cursor:default;flex:none}
+  .topright{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-end}
+  .pill{font-size:11.5px;color:var(--amber);display:inline-flex;align-items:center;gap:6px}
+  .pill .pdot{width:6px;height:6px;border-radius:50%;background:var(--amber)}
+  .emlabel{display:flex;align-items:center;gap:7px;font-size:15px;font-weight:600;color:var(--txt)}
+  .emlabel .arr{color:var(--green)}
+  .subbar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:0 18px 12px;font-size:11.5px;color:var(--muted)}
+
+  .body{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  .col{padding:16px 18px}
+  .colL{border-right:1px solid var(--line)}
+
+  .metrics{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card2)}
+  .metric{padding:11px 12px;text-align:center;border-right:1px solid var(--line)}
+  .metric:last-child{border-right:none}
+  .metric .lbl{font-size:11px;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:5px;letter-spacing:.3px}
+  .metric .lbl .ldot{width:6px;height:6px;border-radius:50%;background:var(--green)}
+  .metric .val{font-size:21px;font-weight:600;margin-top:5px;letter-spacing:.2px}
+  .metric .sub{font-size:10.5px;color:var(--muted2);margin-top:3px}
+  .pos{color:var(--green)} .neg{color:var(--red)}
+
+  .blk{margin-top:16px}
+  .blkhead{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;color:var(--muted);margin-bottom:6px}
+  .blkhead .latest{color:var(--green)}
+  .spark{height:78px;width:100%;display:block;border-radius:8px;background:var(--card2);border:1px solid var(--line)}
+
+  .bstate{margin-top:16px;display:flex;justify-content:space-between;align-items:center;font-size:12.5px}
+  .bstate .left{color:var(--muted)}
+  .bstate .zwide{display:inline-flex;align-items:center;gap:7px;color:var(--txt);font-weight:600}
+  .bstate .ztag{font-size:11px;color:var(--muted);font-weight:400}
+  .bdesc{font-size:11.5px;color:var(--muted2);margin-top:6px}
+
+  .reglabel{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);margin:16px 0 7px;flex-wrap:wrap}
+  .reglabel .note{color:var(--muted2);font-size:10.5px}
+  .regimes{display:grid;grid-template-columns:1fr 1fr 1fr;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card2)}
+  .reg{padding:11px 10px;text-align:center;border-right:1px solid var(--line)}
+  .reg:last-child{border-right:none}
+  .reg.active{box-shadow:inset 0 0 0 1.5px var(--amber);background:var(--amber-bg)}
+  .reg .rname{font-size:11px;color:var(--muted);letter-spacing:.4px}
+  .reg .rret{font-size:16px;font-weight:600;margin-top:4px}
+  .reg .rn{font-size:10px;color:var(--muted2);margin-top:2px}
+
+  .lean{margin-top:14px;border:1px solid var(--line);border-radius:10px;background:var(--card2);padding:11px 13px}
+  .lean .l1{font-size:12px;color:var(--txt);display:flex;gap:7px;align-items:flex-start}
+  .lean .l1 .bolt{color:var(--amber);flex:none}
+  .lean .l2{font-size:11.5px;color:var(--muted);margin-top:7px}
+  .lean .l2 b{color:var(--green);font-weight:600}
+
+  .emhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap}
+  .emhead .h{font-size:12.5px;color:var(--txt);font-weight:500}
+  .emhead .h .ar{color:var(--green)}
+  .emhead .meta{display:flex;align-items:center;gap:9px;font-size:11px;color:var(--muted)}
+  .emdesc{font-size:11.5px;color:var(--muted2);margin-top:7px;margin-bottom:13px}
+
+  .zones{display:flex;flex-direction:column;gap:6px}
+  .zone{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:8px;background:var(--card2);
+    border:1px solid var(--line);border-left-width:3px;position:relative}
+  .zone .zname{font-size:12px;font-weight:600;width:34px;flex:none}
+  .zone .zrange{font-size:12px;color:var(--txt);flex:1}
+  .zone .ztagr{font-size:10.5px;color:var(--muted);margin-left:auto}
+  .zone.zpos{border-left-color:var(--green-dim)} .zone.zpos .zname{color:var(--green)}
+  .zone.zmid{border-left-color:var(--line2)} .zone.zmid .zname{color:var(--muted)}
+  .zone.zneg{border-left-color:var(--red-dim)} .zone.zneg .zname{color:var(--red)}
+  .zone.cur{background:var(--green-bg);border-color:var(--green-dim);box-shadow:0 0 0 1px var(--green-glow),0 0 18px -4px var(--green-glow)}
+  .zone.cur .zdot{width:7px;height:7px;border-radius:50%;background:var(--green);flex:none}
+
+  .curbox{margin-top:14px;border-top:1px solid var(--line);padding-top:13px}
+  .curbox .row1{display:flex;justify-content:space-between;align-items:flex-end}
+  .curbox .clbl{font-size:11px;color:var(--muted)}
+  .curbox .cprice{font-size:24px;font-weight:600;margin-top:2px}
+  .curbox .zoneinfo{text-align:right}
+  .curbox .zoneinfo .zt{font-size:11px;color:var(--muted)}
+  .curbox .zoneinfo .zv{font-size:14px;font-weight:600;margin-top:3px}
+  .curbox .lean2{margin-top:11px;font-size:12.5px;font-weight:600}
+  .curbox .bounds{display:flex;justify-content:space-between;margin-top:11px;font-size:11px;color:var(--muted)}
+  .curbox .bounds .num{color:var(--txt)}
+
+  .foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:11px 18px;
+    border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+  .foot .legend{display:flex;align-items:center;gap:12px}
+  .foot .lg{display:inline-flex;align-items:center;gap:6px}
+  .foot .lg .d{width:7px;height:7px;border-radius:50%}
+
+  /* settings */
+  .panel{margin-top:16px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:14px 16px}
+  .panel h3{font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:11px;letter-spacing:.3px;display:flex;align-items:center;gap:7px}
+  .panel h3 .cdot{width:6px;height:6px;border-radius:50%;background:var(--teal)}
+  .ctrlrow{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field label{font-size:10.5px;color:var(--muted2)}
+  .field input,.field select{background:var(--bg);border:1px solid var(--line2);border-radius:8px;color:var(--txt);
+    padding:8px 10px;font-size:13px;font-variant-numeric:tabular-nums}
+  .field input{width:150px} .field.key input{width:260px}
+  .field input:focus,.field select:focus{outline:none;border-color:var(--teal)}
+  .btns{display:flex;gap:9px;flex-wrap:wrap}
+  button{background:var(--card2);border:1px solid var(--line2);color:var(--txt);padding:9px 15px;border-radius:8px;
+    font-size:12.5px;cursor:pointer;font-family:inherit;transition:.12s}
+  button:hover{border-color:var(--teal);background:#13242a}
+  button.primary{background:var(--green-bg);border-color:var(--green-dim);color:var(--green)}
+  button.primary:hover{background:rgba(63,185,80,.18)}
+  .hint{font-size:11px;color:var(--muted2);margin-top:11px;line-height:1.65}
+  .hint b{color:var(--muted)}
+  details summary{cursor:pointer;font-size:11.5px;color:var(--muted);margin-top:4px}
+  .manualrow{margin-top:11px}
+
+  /* timeframe selector */
+  .tfrow{display:flex;align-items:center;gap:8px;padding:0 18px 12px;flex-wrap:wrap}
+  .tfrow .tflbl{font-size:10.5px;color:var(--muted2);letter-spacing:.3px}
+  .tfbtn{background:var(--card2);border:1px solid var(--line2);color:var(--muted);
+    padding:5px 13px;border-radius:7px;font-size:12px;cursor:pointer;font-family:inherit;
+    transition:.12s}
+  .tfbtn:hover{border-color:var(--teal);color:var(--txt)}
+  .tfbtn.active{background:var(--green-bg);border-color:var(--green-dim);color:var(--green);font-weight:600}
+  .tfrow .tfsess{margin-left:auto;font-size:11px;color:var(--muted2)}
+
+  @media (max-width:760px){
+    .body{grid-template-columns:1fr}
+    .colL{border-right:none;border-bottom:1px solid var(--line)}
+    .metric .val{font-size:19px}
+    .field input,.field.key input,.field select{width:100%}
+    .field{flex:1;min-width:130px}
+    .tfrow .tfsess{margin-left:0;width:100%}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- live status -->
+  <div class="livebar">
+    <div class="dotline">
+      <span class="src wait" id="srcGold"><span class="s"></span><span id="srcGoldTxt">ราคาทอง: กำลังเชื่อม…</span></span>
+      <span class="src" id="srcSpot"><span class="s"></span><span id="srcSpotTxt">Spot: ปิด</span></span>
+    </div>
+    <span class="upd" id="updTxt">—</span>
+  </div>
+
+  <div class="dash">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span>Edge Context · <span id="brandSym">GOLD</span> <span class="i">i</span></div>
+      <div class="topright">
+        <span class="pill" id="statusPill"><span class="pdot"></span><span id="statusTxt">กำลังโหลดข้อมูลตลาด…</span></span>
+        <span class="emlabel"><span class="arr">↗</span>Expected Move <span class="i">i</span></span>
+      </div>
+    </div>
+
+    <div class="tfrow">
+      <span class="tflbl">มุมมอง</span>
+      <button class="tfbtn active" data-tf="1h">1 ชม. — รายวัน</button>
+      <button class="tfbtn" data-tf="4h">4 ชม. — รายสัปดาห์</button>
+      <button class="tfbtn" data-tf="1d">1 วัน — รายเดือน</button>
+      <span class="tfsess" id="tfsess"></span>
+    </div>
+
+    <div class="subbar">
+      <span id="sub1">สถิติรอบเวลา 1h</span>
+      <span id="sub2">ราคาเปิด session —</span>
+    </div>
+
+    <div class="body">
+      <!-- LEFT: BASIS -->
+      <div class="col colL">
+        <div class="metrics">
+          <div class="metric">
+            <div class="lbl"><span class="ldot"></span><span id="mSpotLbl">XAU/USD</span></div>
+            <div class="val num" id="mSpot">—</div>
+            <div class="sub" id="mSpotSub">Spot</div>
+          </div>
+          <div class="metric">
+            <div class="lbl" id="mBasisLbl">BASIS</div>
+            <div class="val num pos" id="mBasis">—</div>
+            <div class="sub" id="mBasisMa">เฉลี่ย 50 แท่ง —</div>
+          </div>
+          <div class="metric">
+            <div class="lbl"><span class="ldot"></span><span id="mFutLbl">PAXG</span></div>
+            <div class="val num" id="mFut">—</div>
+            <div class="sub" id="mFutSub">ทอง 24/7</div>
+          </div>
+        </div>
+
+        <div class="blk">
+          <div class="blkhead"><span id="basisHistLbl">ประวัติ BASIS</span><span class="latest num" id="basisLatest">—</span></div>
+          <svg class="spark" id="spark" viewBox="0 0 600 78" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="bstate">
+          <div class="left" id="bstatePair">XAU↔PAXG</div>
+          <div class="zwide"><span id="bstateName">—</span> <span class="ztag num" id="bstateZ">z —</span></div>
+        </div>
+        <div class="bdesc" id="bdesc">กำลังคำนวณ…</div>
+
+        <div class="reglabel">ผลตอบแทนล่วงหน้าตาม REGIME (<span id="regimeHTxt">12 แท่ง</span>) <span class="i">i</span><span class="note" id="regNote"></span></div>
+        <div class="regimes" id="regimes">
+          <div class="reg" data-reg="WIDE"><div class="rname">WIDE</div><div class="rret num" data-ret>—</div><div class="rn num" data-n>n=—</div></div>
+          <div class="reg" data-reg="NARROW"><div class="rname">NARROW</div><div class="rret num" data-ret>—</div><div class="rn num" data-n>n=—</div></div>
+          <div class="reg" data-reg="NORMAL"><div class="rname">NORMAL</div><div class="rret num" data-ret>—</div><div class="rn num" data-n>n=—</div></div>
+        </div>
+
+        <div class="lean">
+          <div class="l1"><span class="bolt">⚡</span><span id="leanTop">—</span></div>
+          <div class="l2" id="leanBasis">—</div>
+        </div>
+      </div>
+
+      <!-- RIGHT: EXPECTED MOVE -->
+      <div class="col">
+        <div class="emhead">
+          <div class="h" id="emHead">→ 1h</div>
+          <div class="meta"><span id="emTag">—</span><span class="i">i</span><span id="emTime"></span></div>
+        </div>
+        <div class="emdesc" id="emDesc">—</div>
+
+        <div class="zones" id="zones"></div>
+
+        <div class="curbox">
+          <div class="row1">
+            <div><div class="clbl">ราคาปัจจุบัน</div><div class="cprice num" id="curPrice">—</div></div>
+            <div class="zoneinfo"><div class="zt">โซน · เปลี่ยน</div>
+              <div class="zv num"><span id="curZone" class="pos">—</span> <span id="curChg" class="pos">—</span></div></div>
+          </div>
+          <div class="lean2 pos" id="emLean">—</div>
+          <div class="bounds">
+            <span>↓ <span id="boundLoLbl">—</span> <span class="num" id="boundLo">—</span></span>
+            <span>↑ <span id="boundHiLbl">—</span> <span class="num" id="boundHi">—</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="foot">
+      <div class="legend">
+        <span class="lg"><span class="d" style="background:var(--green)"></span><span id="legSpot">XAU/USD</span></span>
+        <span style="color:var(--muted2)">vs</span>
+        <span class="lg"><span class="d" style="background:var(--green)"></span><span id="legFut">PAXG</span></span>
+      </div>
+      <span id="footMeta">—</span>
+    </div>
+  </div>
+
+  <!-- settings -->
+  <div class="panel">
+    <h3><span class="cdot"></span>การเชื่อมต่อข้อมูล</h3>
+    <div class="ctrlrow">
+      <div class="field key">
+        <label>Twelve Data API key — เปิดราคา Spot จริง + สถิติ REGIME (ไม่ใส่ก็ใช้ได้)</label>
+        <input id="inKey" type="text" placeholder="วางคีย์ที่นี่ (เก็บในเครื่อง)" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>รีเฟรชราคา (วินาที)</label>
+        <input id="inRefresh" class="num" type="number" min="10" step="5" value="60">
+      </div>
+      <div class="btns">
+        <button class="primary" id="btnConnect">เริ่มสด</button>
+        <button id="btnStop">หยุด</button>
+        <button id="btnDemo">โหมดเดโม</button>
+      </div>
+    </div>
+
+    <details class="manualrow">
+      <summary>กรอกค่าเองชั่วคราว (กรณีฟีดล่ม)</summary>
+      <div class="ctrlrow" style="margin-top:10px">
+        <div class="field"><label>เปิด session</label><input id="inOpen" class="num" type="number" step="0.01"></div>
+        <div class="field"><label>Spot</label><input id="inSpot" class="num" type="number" step="0.01"></div>
+        <div class="field"><label>PAXG/Futures</label><input id="inFut" class="num" type="number" step="0.01"></div>
+        <div class="field"><label>σ</label><input id="inSigma" class="num" type="number" step="0.01"></div>
+        <div class="btns"><button id="btnApply">ใช้ค่านี้</button></div>
+      </div>
+    </details>
+
+    <details class="manualrow" id="debugBox" open>
+      <summary>ทดสอบการเชื่อมต่อ / ดูสาเหตุที่ฟีดไม่ติด</summary>
+      <div class="btns" style="margin-top:10px">
+        <button id="btnTest">ทดสอบทุกฟีดตอนนี้</button>
+        <button id="btnClearLog">ล้าง log</button>
+      </div>
+      <pre id="logBox" style="margin-top:10px;background:var(--bg);border:1px solid var(--line2);
+        border-radius:8px;padding:10px;font-size:11px;line-height:1.55;color:var(--muted);
+        max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-all"></pre>
+    </details>
+
+    <div class="hint">
+      • ฝั่งขวา <b>Expected Move</b> รันสดจาก <b>PAXG</b> (ทอง tokenized 1 ออนซ์ เทรด 24/7) ผ่าน Coinbase — ไม่ต้องใช้คีย์<br>
+      • <b>Basis = PAXG − Spot</b> (ส่วนต่างทอง token กับทอง Spot) ถ้าไม่ใส่คีย์จะลองดึง Spot แบบฟรี ถ้าไม่ได้ ฝั่งซ้ายจะใช้โมเมนตัมของ PAXG แทน<br>
+      • <b>COMEX Futures (GCQ6) จริงไม่มี API ฟรี</b> ให้ดึงจากเบราว์เซอร์ได้ ถ้ามีฟีด futures แบบเสียเงิน บอกได้ เดี๋ยวเสียบให้ใช้โครงนี้<br>
+      • <b>โควต้า Twelve Data ฟรี</b> = 8 ครั้ง/นาที, 800 ครั้ง/วัน (รีเซ็ต 09:00 น. เวลาญี่ปุ่นของวันถัดไป) — ตัวเลข "เหลือ X/800" ข้างสถานะ Spot ด้านบนช่วยเช็คได้ตลอด ถ้าจะเปิดทิ้งไว้นาน ๆ ให้ปรับ "รีเฟรชราคา" ให้นานขึ้น (ยิ่งเปิดนาน ยิ่งต้องตั้งเลขมาก เช่น เปิด ~12 ชม. ตั้ง 60 วิ พอ)<br>
+      • คีย์กับค่าต่าง ๆ เก็บใน <b>localStorage</b> ของเครื่องนี้เท่านั้น เปิดไฟล์ครั้งหน้าจะจำให้
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= helpers ================= */
+const $=s=>document.querySelector(s);
+const fmt=(n,d=2)=>(isFinite(n)?n:0).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const usd=(n,d=2)=>'$'+fmt(n,d);
+const pctTxt=n=>(n>=0?'+':'')+fmt(n,2)+'%';
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const std=a=>{const m=mean(a);return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/a.length);};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const LS='edgeGoldLive';
+
+/* fetch JSON with timeout — uses Promise.race instead of AbortController,
+   because AbortSignal can't be structured-cloned when this page runs inside
+   a sandboxed preview that relays fetch() via postMessage */
+function timeoutAfter(ms){
+  return new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout '+ms+'ms')),ms));
+}
+async function jget(url,ms=9000){
+  const r = await Promise.race([ fetch(url,{headers:{'Accept':'application/json'}}), timeoutAfter(ms) ]);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  return await r.json();
+}
+
+/* ================= timeframe config ================= */
+/* แต่ละมุมมองนิยาม "session" ที่ใช้อ้างอิง Expected Move ต่างกัน:
+   1h -> เทียบกับวันนี้ (intraday), 4h -> เทียบกับสัปดาห์นี้, 1d -> เทียบกับเดือนนี้ */
+const TF_CFG = {
+  '1h':{label:'1h',labelTH:'1 ชม.',sessionKind:'day',sessionLabelTH:'วันนี้',
+        coinbaseGran:3600,krakenInterval:60,binanceInterval:'1h',tdInterval:'1h',
+        regimeW:120,regimeH:12,sigmaBars:8,barMs:3600000},
+  '4h':{label:'4h',labelTH:'4 ชม.',sessionKind:'week',sessionLabelTH:'สัปดาห์นี้',
+        coinbaseGran:null,resampleFromGran:3600,bucketMs:14400000,
+        krakenInterval:240,binanceInterval:'4h',tdInterval:'4h',
+        regimeW:60,regimeH:6,sigmaBars:7,barMs:14400000},
+  '1d':{label:'1d',labelTH:'1 วัน',sessionKind:'month',sessionLabelTH:'เดือนนี้',
+        coinbaseGran:86400,krakenInterval:1440,binanceInterval:'1d',tdInterval:'1day',
+        regimeW:30,regimeH:5,sigmaBars:5,barMs:86400000}
+};
+function resampleCandles(raw,bucketMs){ // group finer candles into coarser buckets (Coinbase lacks native 4h)
+  const map=new Map();
+  for(const k of raw){
+    const key=Math.floor(k.t/bucketMs)*bucketMs;
+    if(!map.has(key)) map.set(key,{t:key,o:k.o,h:k.h,l:k.l,c:k.c});
+    else{ const b=map.get(key); if(k.h>b.h)b.h=k.h; if(k.l<b.l)b.l=k.l; b.c=k.c; }
+  }
+  return Array.from(map.values()).sort((a,b)=>a.t-b.t);
+}
+
+/* ================= data sources ================= */
+/* --- PAXG (gold, keyless) : Coinbase -> Kraken -> Binance --- */
+async function paxgCandles(tf){
+  const cfg=TF_CFG[tf];
+  // Coinbase: [time, low, high, open, close, volume], newest first (no native 4h -> resample from 1h)
+  try{
+    const gran = cfg.coinbaseGran || cfg.resampleFromGran;
+    const a=await jget('https://api.exchange.coinbase.com/products/PAXG-USD/candles?granularity='+gran);
+    if(Array.isArray(a)&&a.length){
+      let c=a.map(r=>({t:r[0]*1000,o:+r[3],h:+r[2],l:+r[1],c:+r[4]})).sort((x,y)=>x.t-y.t);
+      if(!cfg.coinbaseGran) c=resampleCandles(c,cfg.bucketMs);
+      return {candles:c,src:'Coinbase'};
+    }
+  }catch(e){}
+  // Kraken OHLC: result.PAXGUSD = [time,o,h,l,c,vwap,vol,count]
+  try{
+    const k=await jget('https://api.kraken.com/0/public/OHLC?pair=PAXGUSD&interval='+cfg.krakenInterval);
+    const key=Object.keys(k.result||{}).find(x=>x!=='last');
+    if(key){const c=k.result[key].map(r=>({t:r[0]*1000,o:+r[1],h:+r[2],l:+r[3],c:+r[4]})).sort((x,y)=>x.t-y.t);
+      return {candles:c,src:'Kraken'};}
+  }catch(e){}
+  // Binance klines: [openTime,o,h,l,c,...]
+  try{
+    const b=await jget('https://api.binance.com/api/v3/klines?symbol=PAXGUSDT&interval='+cfg.binanceInterval+'&limit=300');
+    if(Array.isArray(b)&&b.length){const c=b.map(r=>({t:r[0],o:+r[1],h:+r[2],l:+r[3],c:+r[4]})).sort((x,y)=>x.t-y.t);
+      return {candles:c,src:'Binance'};}
+  }catch(e){}
+  throw new Error('ฟีด PAXG ทั้งหมดเชื่อมไม่ได้');
+}
+async function paxgPrice(){
+  try{const t=await jget('https://api.exchange.coinbase.com/products/PAXG-USD/ticker');if(t&&t.price)return +t.price;}catch(e){}
+  try{const k=await jget('https://api.kraken.com/0/public/Ticker?pair=PAXGUSD');
+    const key=Object.keys(k.result||{})[0];if(key)return +k.result[key].c[0];}catch(e){}
+  try{const b=await jget('https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT');if(b&&b.price)return +b.price;}catch(e){}
+  return null;
+}
+/* --- Spot XAU/USD : Twelve Data (key) -> goldprice.org (keyless) ---
+   Twelve Data free plan = 8 credits/min, 800/day. A 429 can mean either —
+   we read the message to tell them apart and read api-credits-left from
+   response headers so the UI can warn before it actually runs out. */
+let tdCooldownUntil=0, tdCooldownReason=null, tdCreditsLeft=null;
+function nextUTCMidnight(){ const d=new Date(); return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()+1,0,0,0); }
+
+async function spotPrice(key){
+  let tdErr=null;
+  if(key){
+    if(Date.now()<tdCooldownUntil){
+      tdErr=tdCooldownReason||('Twelve Data: รอโควต้า ('+Math.ceil((tdCooldownUntil-Date.now())/1000)+'s)');
+    }else{
+      try{
+        const r=await Promise.race([
+          fetch('https://api.twelvedata.com/price?symbol=XAU/USD&apikey='+encodeURIComponent(key),{headers:{'Accept':'application/json'}}),
+          timeoutAfter(9000)
+        ]);
+        const left=r.headers.get('api-credits-left'); if(left!=null) tdCreditsLeft=+left;
+        const txt=await r.text(); let data=null; try{data=JSON.parse(txt);}catch(e){}
+        if(r.ok && data && data.price) return {price:+data.price,src:'Twelve Data',error:null,creditsLeft:tdCreditsLeft};
+        if(r.status===429){
+          const msg=(data&&data.message)||txt||'';
+          if(/minute/i.test(msg)){
+            tdCooldownUntil=Date.now()+65000;
+            tdCooldownReason='Twelve Data: เกินโควต้าต่อนาที (429) — พักสักครู่';
+          }else{
+            tdCooldownUntil=nextUTCMidnight();
+            tdCooldownReason='Twelve Data: เครดิตวันนี้หมด — รีเซ็ต 09:00 น. (เวลาญี่ปุ่น) วันถัดไป';
+          }
+          tdErr=tdCooldownReason;
+        }else if(r.status===401||r.status===403){
+          tdErr='Twelve Data: คีย์ไม่ถูกต้อง (HTTP '+r.status+')';
+        }else if(data&&data.status==='error'){
+          tdErr='Twelve Data: '+(data.message||txt.slice(0,120));
+        }else{
+          tdErr='Twelve Data: HTTP '+r.status;
+        }
+      }catch(e){ tdErr='Twelve Data: '+(e.message||e); }
+    }
+  }
+  try{const g=await jget('https://data-asg.goldprice.org/dbXRates/USD');
+    const it=g&&g.items&&g.items[0];if(it&&it.xauPrice)return {price:+it.xauPrice,src:'goldprice.org',error:null};}catch(e){}
+  return {price:null,src:null,error:tdErr||(key?null:'ไม่ได้ใส่คีย์')};
+}
+async function xauSeries(key,tf){ /* for real basis history + regime, at the chosen timeframe */
+  if(!key)return null;
+  const cfg=TF_CFG[tf];
+  try{
+    const d=await jget('https://api.twelvedata.com/time_series?symbol=XAU/USD&interval='+cfg.tdInterval+'&outputsize=300&apikey='+encodeURIComponent(key));
+    if(d&&Array.isArray(d.values))
+      return d.values.map(v=>{
+        const ds=v.datetime; // "YYYY-MM-DD HH:MM:SS" for intraday, "YYYY-MM-DD" for 1day
+        const t = ds.length<=10 ? Date.UTC(+ds.slice(0,4),+ds.slice(5,7)-1,+ds.slice(8,10)) : Date.parse(ds.replace(' ','T')+'Z');
+        return {t,c:+v.close};
+      }).sort((a,b)=>a.t-b.t);
+  }catch(e){}
+  return null;
+}
+
+/* ================= analytics ================= */
+function sessionOpen(candles,tf){ // open price + time of the reference session (day/week/month, by tf)
+  const cfg=TF_CFG[tf]; const now=new Date(); let start;
+  if(cfg.sessionKind==='day'){
+    start=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+  }else if(cfg.sessionKind==='week'){
+    const day=now.getUTCDay(); const diffToMon=(day===0?6:day-1);
+    start=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()-diffToMon);
+  }else{ // month
+    start=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1);
+  }
+  const c=candles.find(k=>k.t>=start);
+  if(c) return {open:c.o,time:c.t};
+  const fb=candles[Math.max(0,candles.length-Math.max(8,cfg.regimeH*2))];
+  return {open:fb.o,time:fb.t};
+}
+function sigmaFrom(candles,tf){ // expected move scaled to the session horizon for this timeframe
+  const cfg=TF_CFG[tf];
+  const cl=candles.map(k=>k.c);const rets=[];
+  for(let i=1;i<cl.length;i++)rets.push(Math.log(cl[i]/cl[i-1]));
+  const last=cl[cl.length-1];
+  const s=std(rets.slice(-200))*last*Math.sqrt(cfg.sigmaBars);
+  return Math.max(last*0.003,s); // floor ~0.3%
+}
+function rollRegime(series,fwdPrices,W=120,H=12){ // series=signal, fwdPrices=price to measure forward return
+  const agg={WIDE:[],NARROW:[],NORMAL:[]};
+  for(let k=W;k<series.length-H;k++){
+    const win=series.slice(k-W,k);const mu=mean(win),sd=std(win)||1;const z=(series[k]-mu)/sd;
+    const reg=z>=1?'WIDE':(z<=-1?'NARROW':'NORMAL');
+    agg[reg].push((fwdPrices[k+H]-fwdPrices[k])/fwdPrices[k]*100);
+  }
+  const out={};for(const r of['WIDE','NARROW','NORMAL'])out[r]={ret:agg[r].length?mean(agg[r]):0,n:agg[r].length};
+  return out;
+}
+
+/* build full state from live data */
+function buildState({candles,paxg,spot,xau,spotSrc,tf}){
+  const cfg=TF_CFG[tf];
+  const cl=candles.map(k=>k.c);
+  const price=paxg||cl[cl.length-1];
+  const sess=sessionOpen(candles,tf);
+  const open=sess.open;
+  const sigma=sigmaFrom(candles,tf);
+
+  let spotName,legName,basisNow,basisHist,basisLatest,basisMa50,z,regimes,regNote,pairLbl,basisLbl,histLbl;
+  legName='PAXG';
+
+  if(spot!=null){
+    // real PAXG - Spot premium
+    spotName='XAU/USD';
+    basisNow=price-spot;
+    pairLbl='XAU↔PAXG'; basisLbl='BASIS'; histLbl='ประวัติ BASIS (PAXG−Spot)';
+    if(xau&&xau.length){
+      // align bars: basis_t = paxgClose_t - xauClose_t, at this timeframe's bar size
+      const xmap=new Map(xau.map(p=>[Math.floor(p.t/cfg.barMs),p.c]));
+      const bSeries=[],bForward=[];
+      for(const k of candles){const bk=Math.floor(k.t/cfg.barMs);if(xmap.has(bk)){bSeries.push(k.c-xmap.get(bk));bForward.push(xmap.get(bk));}}
+      if(bSeries.length>cfg.regimeW+cfg.regimeH+5){
+        basisHist=bSeries.slice(-90);
+        basisMa50=mean(bSeries.slice(-Math.min(50,bSeries.length)));
+        const mu=mean(bSeries),sd=std(bSeries)||1; z=(basisNow-mu)/sd;
+        regimes=rollRegime(bSeries,bForward,cfg.regimeW,cfg.regimeH); regNote='· อิง Basis จริง (Spot ย้อนหลัง)';
+      }
+    }
+    if(!basisHist){ // spot live but not enough aligned history -> accumulate + PAXG-momentum regime
+      basisHist=accumBasis(basisNow,tf);
+      basisMa50=mean(basisHist.slice(-50));
+      const sd=std(basisHist)||Math.max(1,Math.abs(basisNow)*0.3); z=(basisNow-mean(basisHist))/sd;
+      const dev=devSeries(cl); regimes=rollRegime(dev,cl,cfg.regimeW,cfg.regimeH); regNote='· REGIME อิงโมเมนตัม PAXG (ข้อมูล Spot ย้อนหลังไม่พอ)';
+    }
+    basisLatest=basisNow;
+  }else{
+    // keyless: PAXG momentum (deviation from 50-bar mean) as the basis-equivalent
+    spotName='SMA50'; pairLbl='PAXG↔เฉลี่ย'; basisLbl='ส่วนต่าง'; histLbl='ส่วนต่างจากเฉลี่ย 50 แท่ง';
+    const dev=devSeries(cl);
+    basisNow=dev[dev.length-1];
+    basisHist=dev.slice(-90); basisLatest=basisNow;
+    basisMa50=mean(dev.slice(-50));
+    const mu=mean(dev),sd=std(dev)||1; z=(basisNow-mu)/sd;
+    regimes=rollRegime(dev,cl,cfg.regimeW,cfg.regimeH); regNote='· อิงโมเมนตัม PAXG (ไม่มีฟีด Spot)';
+  }
+
+  const curRegime=z>=1?'WIDE':(z<=-1?'NARROW':'NORMAL');
+
+  return {
+    open,spotNow:spot,futNow:price,basisNow,basisMa50,z,sigma,
+    basisHist,basisLatest,regimes,curRegime,regNote,regimeH:cfg.regimeH,
+    candles:cl.length,timeframe:cfg.label,sessionLabel:cfg.sessionLabelTH,
+    lookbackDays:Math.max(1,Math.round(cl.length*cfg.barMs/86400000)),
+    sessionTime:fmtSess(new Date(sess.time)),updatedAt:Date.now(),
+    legName,spotName,pairLbl,basisLbl,histLbl,
+    live:true,spotSrc
+  };
+}
+function devSeries(cl){ // close - SMA50 (deviation from mean)
+  const out=[];for(let i=0;i<cl.length;i++){const w=cl.slice(Math.max(0,i-49),i+1);out.push(cl[i]-mean(w));}return out;
+}
+function fmtSess(d){
+  const mth=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  return d.getDate()+' '+mth[d.getMonth()]+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+' น.';
+}
+
+/* accumulate live basis samples in localStorage, kept separate per timeframe */
+function accumBasis(v,tf){
+  const key=LS+'_basis_'+tf;
+  let arr=[];try{arr=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){}
+  arr.push(+v.toFixed(3));if(arr.length>90)arr=arr.slice(-90);
+  try{localStorage.setItem(key,JSON.stringify(arr));}catch(e){}
+  if(arr.length<8){const pad=new Array(8-arr.length).fill(v);return pad.concat(arr);}
+  return arr;
+}
+
+/* ================= sigma zone ladder ================= */
+function buildZones(open,sigma){
+  const defs=[['+3σ',3,'zpos'],['+2σ',2,'zpos'],['+1σ',1,'zpos'],['กลาง',0,'zmid'],
+              ['-1σ',-1,'zneg'],['-2σ',-2,'zneg'],['-3σ',-3,'zneg']];
+  return defs.map(([name,k,cls])=>({name,k,cls,lo:open+(k-0.5)*sigma,hi:open+(k+0.5)*sigma}));
+}
+function zoneOf(p,zs){for(const z of zs)if(p>=z.lo&&p<z.hi)return z;return p>=zs[0].hi?zs[0]:zs[zs.length-1];}
+
+/* ================= render ================= */
+function render(s){
+  $('#mSpotLbl').textContent=s.spotName; $('#mFutLbl').textContent=s.legName;
+  $('#mSpot').textContent = s.spotNow!=null?usd(s.spotNow):(s.spotName==='SMA50'?'—':'ปิด');
+  $('#mFut').textContent  = usd(s.futNow);
+  const bEl=$('#mBasis'); bEl.textContent=(s.basisNow>=0?'+':'-')+'$'+fmt(Math.abs(s.basisNow));
+  bEl.className='val num '+(s.basisNow>=0?'pos':'neg');
+  $('#mBasisLbl').textContent=s.basisLbl;
+  $('#mBasisMa').textContent='เฉลี่ย 50 แท่ง $'+fmt(s.basisMa50,1);
+  $('#mSpotSub').textContent = s.spotName==='SMA50'?'(ไม่มีฟีด Spot)':'Spot';
+  $('#basisHistLbl').textContent=s.histLbl;
+  $('#basisLatest').textContent='ล่าสุด '+(s.basisLatest>=0?'+':'-')+'$'+fmt(Math.abs(s.basisLatest));
+  drawSpark(s.basisHist);
+
+  const wide=s.z>=1,narrow=s.z<=-1;
+  $('#bstatePair').textContent=s.pairLbl;
+  $('#bstateName').textContent=wide?'Wide':(narrow?'Narrow':'Normal');
+  $('#bstateZ').textContent='z '+fmt(s.z,2);
+  $('#bdesc').textContent = wide?'ส่วนต่างกว้างกว่าค่าเฉลี่ย — เอียงตามฝั่งที่แพง'
+      :narrow?'ส่วนต่างแคบ/พลิกลบ — ระวังราคาอ่อนตาม':'ส่วนต่างปกติ — ไม่มีทิศทางชัดเจน';
+
+  $('#regNote').textContent=s.regNote||'';
+  $('#regimeHTxt').textContent=(s.regimeH||12)+' แท่ง';
+  document.querySelectorAll('#regimes .reg').forEach(el=>{
+    const r=s.regimes[el.dataset.reg];const ret=el.querySelector('[data-ret]');
+    ret.textContent=pctTxt(r.ret);ret.className='rret num '+(r.ret>=0?'pos':'neg');
+    el.querySelector('[data-n]').textContent='n='+r.n;
+    el.classList.toggle('active',el.dataset.reg===s.curRegime);
+  });
+
+  const cr=s.regimes[s.curRegime],leanLong=cr.ret>=0;
+  $('#leanTop').textContent = wide
+    ? `${s.legName} แพงกว่า ${s.spotName} ${(s.basisNow>=0?'+':'-')}$${fmt(Math.abs(s.basisNow))} (z ${fmt(s.z,2)}) — ส่วนต่างผิดปกติ`
+    : narrow ? `${s.legName} ถูกกว่า ${s.spotName} (z ${fmt(s.z,2)}) — ส่วนต่างแคบ`
+    : `ส่วนต่างปกติ (z ${fmt(s.z,2)}) — ยังไม่มี edge ชัด`;
+  const lb=$('#leanBasis');
+  lb.innerHTML=`Lean: <b>${leanLong?'เอียงขึ้น (Long)':'เอียงลง (Short)'}</b> — สถิติวิ่ง${leanLong?'ขึ้น':'ลง'}เฉลี่ย ${pctTxt(cr.ret)} ใน ${s.regimeH||12} แท่ง (n=${cr.n})`;
+  lb.querySelector('b').style.color=leanLong?'var(--green)':'var(--red)';
+
+  // expected move
+  const zones=buildZones(s.open,s.sigma),price=s.futNow,cur=zoneOf(price,zones),chg=(price-s.open)/s.open*100,k=cur.k;
+  const zc=$('#zones');zc.innerHTML='';
+  zones.forEach(z=>{const isCur=z===cur;const div=document.createElement('div');
+    div.className='zone '+z.cls+(isCur?' cur':'');
+    div.innerHTML=(isCur?'<span class="zdot"></span>':'')+`<span class="zname">${z.name}</span>`+
+      `<span class="zrange num">${usd(z.lo)} – ${usd(z.hi)}</span>`+(isCur?'<span class="ztagr">ราคาอยู่ที่นี่</span>':'');
+    zc.appendChild(div);});
+
+  const dir=k>0?'ราคาทะลุขึ้น <span class="ar">↑</span>':(k<0?'ราคาหลุดลง <span class="ar" style="color:var(--red)">↓</span>':'ราคาแกว่งรอบ');
+  const toZone=k===0?'กลาง':(k>0?'+':'')+k+'SD';
+  $('#emHead').innerHTML=`→ ${s.timeframe} · ${dir} mean → ${toZone}`;
+  $('#emDesc').textContent = k>0?`ราคาเข้าสู่โซน ${toZone} ระวังเป็น wick/noise ถ้าไม่มีสัญญาณยืนยัน`
+    :k<0?`ราคาหลุดโซน ${toZone} ระวังแรงขายต่อ รอสัญญาณกลับก่อนสวน`
+    :`ราคายังอยู่โซนกลาง รอ breakout ออกจากกรอบ`;
+  $('#emTag').textContent=k===0?'ในกรอบ — รอสัญญาณ':'ข้ามโซน — ติดตามต่อ';
+
+  $('#curPrice').textContent=usd(price);
+  const cz=$('#curZone');cz.textContent=(k>0?'+':'')+(k===0?'กลาง':k+'σ');cz.className=k>0?'pos':(k<0?'neg':'');
+  const cg=$('#curChg');cg.textContent=pctTxt(chg);cg.className=chg>=0?'pos':'neg';
+  const el2=$('#emLean');
+  el2.textContent=k>0?`Lean Long — เหนือกลาง ${(k>0?'+':'')+k}σ`:k<0?`Lean Short — ต่ำกว่ากลาง ${k}σ`:'Neutral — โซนกลาง';
+  el2.className='lean2 '+(k>0?'pos':(k<0?'neg':''));
+  const labelFor=j=>j===0?'mean':(j>0?'+':'')+j+'SD';
+  $('#boundLoLbl').textContent=labelFor(k-1);$('#boundHiLbl').textContent=labelFor(k+1);
+  $('#boundLo').textContent=usd(cur.lo);$('#boundHi').textContent=usd(cur.hi);
+
+  // chrome
+  $('#brandSym').textContent='GOLD';
+  $('#legSpot').textContent=s.spotName;$('#legFut').textContent=s.legName;
+  $('#sub1').innerHTML=`สถิติรอบเวลา ${s.timeframe} · <span class="num">${s.candles.toLocaleString('en-US')}</span> แท่งเทียน`;
+  $('#sub2').innerHTML=`ราคาเปิด${s.sessionLabel||'session'} <span class="num">${usd(s.open)}</span> · ${s.sessionTime}`;
+  $('#footMeta').textContent=`${s.timeframe} · อิง ${s.lookbackDays} วัน${s.spotSrc?' · Spot: '+s.spotSrc:''}`;
+  $('#tfsess').textContent=`เทียบกับราคาเปิด${s.sessionLabel||''}`;
+
+  // inputs sync
+  $('#inOpen').value=s.open.toFixed(2);
+  if(s.spotNow!=null)$('#inSpot').value=s.spotNow.toFixed(2);
+  $('#inFut').value=s.futNow.toFixed(2);$('#inSigma').value=s.sigma.toFixed(2);
+}
+
+function drawSpark(data){
+  const svg=$('#spark'),W=600,H=78,pad=6;
+  if(!data||!data.length){svg.innerHTML='';return;}
+  const mn=Math.min(...data),mx=Math.max(...data),rng=(mx-mn)||1;
+  const x=i=>pad+i*(W-2*pad)/Math.max(1,data.length-1),y=v=>H-pad-(v-mn)/rng*(H-2*pad);
+  let d='';data.forEach((v,i)=>{d+=(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)+' ';});
+  const area=`M${x(0).toFixed(1)} ${H-pad} `+data.map((v,i)=>'L'+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ')+` L${x(data.length-1).toFixed(1)} ${H-pad} Z`;
+  svg.innerHTML=`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3fb950" stop-opacity=".28"/><stop offset="1" stop-color="#3fb950" stop-opacity="0"/></linearGradient></defs>
+    <path d="${area}" fill="url(#sg)"/><path d="${d}" fill="none" stroke="#3fb950" stroke-width="1.4" stroke-linejoin="round"/>`;
+}
+
+/* ================= status helpers ================= */
+function setSrc(el,txtEl,state,txt){el.className='src '+state;txtEl.textContent=txt;}
+let lastUpdate=0;
+function tickUpd(){
+  if(!lastUpdate){$('#updTxt').textContent='—';return;}
+  const sec=Math.round((Date.now()-lastUpdate)/1000);
+  $('#updTxt').textContent='อัปเดตล่าสุด '+(sec<60?sec+' วินาทีที่แล้ว':Math.round(sec/60)+' นาทีที่แล้ว');
+}
+setInterval(tickUpd,1000);
+
+/* ================= live engine ================= */
+let timer=null,histCache=null,xauCache=null,running=false,currentTF='1h';
+
+async function refreshFull(){ // candles + spot history (heavier)
+  const key=$('#inKey').value.trim();
+  setSrc($('#srcGold'),$('#srcGoldTxt'),'wait','ราคาทอง: กำลังเชื่อม…');
+  const {candles,src}=await paxgCandles(currentTF);
+  histCache={candles,src};
+  setSrc($('#srcGold'),$('#srcGoldTxt'),'on','ราคาทอง: '+src+' (PAXG)');
+  xauCache=await xauSeries(key,currentTF);
+}
+async function refreshTick(){ // fast: prices only
+  if(!histCache){await refreshFull();}
+  const key=$('#inKey').value.trim();
+  const [px,sp]=await Promise.all([paxgPrice(),spotPrice(key)]);
+  if(sp.price!=null){
+    let lbl='Spot: '+sp.src;
+    if(sp.src==='Twelve Data' && sp.creditsLeft!=null) lbl+=' (เหลือ '+sp.creditsLeft+'/800 วันนี้)';
+    setSrc($('#srcSpot'),$('#srcSpotTxt'),'on',lbl);
+  } else setSrc($('#srcSpot'),$('#srcSpotTxt'),'off','Spot: '+(sp.error||(key?'เชื่อมไม่ได้':'ปิด (ใช้โมเมนตัม PAXG)')));
+  const st=buildState({candles:histCache.candles,paxg:px,spot:sp.price,xau:xauCache,spotSrc:sp.src,tf:currentTF});
+  render(st);
+  $('#statusPill').style.display='inline-flex';
+  $('#statusTxt').textContent='สดจากตลาด — อัปเดตอัตโนมัติ';
+  lastUpdate=Date.now();tickUpd();
+}
+
+async function startLive(){
+  stopLive();running=true;
+  $('#statusTxt').textContent='กำลังโหลดข้อมูลตลาด…';
+  try{ await refreshFull(); await refreshTick(); }
+  catch(e){
+    setSrc($('#srcGold'),$('#srcGoldTxt'),'off','ราคาทอง: เชื่อมไม่ได้');
+    $('#statusTxt').textContent='เชื่อมต่อฟีดไม่ได้ — '+(e.message||'ลองใหม่หรือใช้โหมดเดโม');
+    return;
+  }
+  const sec=clamp(+$('#inRefresh').value||60,10,3600);
+  let n=0;
+  timer=setInterval(async()=>{
+    n++;
+    try{
+      if(n%15===0){await refreshFull();}   // refresh candles/history periodically
+      await refreshTick();
+    }catch(e){ $('#statusTxt').textContent='สะดุดชั่วคราว: '+(e.message||'')+' — กำลังลองใหม่'; }
+  },sec*1000);
+  saveCfg();
+}
+function stopLive(){ if(timer){clearInterval(timer);timer=null;} running=false; }
+
+function switchTF(tf){
+  if(tf===currentTF || !TF_CFG[tf])return;
+  currentTF=tf;
+  document.querySelectorAll('.tfbtn').forEach(b=>b.classList.toggle('active',b.dataset.tf===tf));
+  histCache=null; xauCache=null;
+  saveCfg();
+  if(running){ startLive(); } else { render(demoState(7,tf)); }
+}
+document.querySelectorAll('.tfbtn').forEach(b=>b.addEventListener('click',()=>switchTF(b.dataset.tf)));
+
+/* ================= demo + manual ================= */
+function rng32(s){return function(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function randn(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function demoState(seed,tf){
+  tf=tf||'1h'; const cfg=TF_CFG[tf];
+  const r=rng32(seed),N=600;const cl=[];let p=3700+Math.round(r()*800);const v=4+r()*2.4;
+  for(let i=0;i<N;i++){p+=randn(r)*v;cl.push(p);}
+  const candles=cl.map((c,i)=>({t:Date.now()-(N-i)*cfg.barMs,o:c,h:c,l:c,c}));
+  const dev=devSeries(cl);
+  const sess=sessionOpen(candles,tf), sigma=sigmaFrom(candles,tf);
+  const basisNow=dev[dev.length-1],mu=mean(dev),sd=std(dev)||1,z=(basisNow-mu)/sd;
+  return {open:sess.open,spotNow:null,futNow:cl[N-1],basisNow,basisMa50:mean(dev.slice(-50)),z,sigma,
+    basisHist:dev.slice(-90),basisLatest:basisNow,regimes:rollRegime(dev,cl,cfg.regimeW,cfg.regimeH),
+    curRegime:z>=1?'WIDE':(z<=-1?'NARROW':'NORMAL'),regimeH:cfg.regimeH,
+    regNote:'· โหมดเดโม (ข้อมูลจำลอง)',candles:N,timeframe:cfg.label,sessionLabel:cfg.sessionLabelTH,
+    lookbackDays:Math.max(1,Math.round(N*cfg.barMs/86400000)),
+    sessionTime:fmtSess(new Date(sess.time)),updatedAt:Date.now(),legName:'PAXG',spotName:'SMA50',
+    pairLbl:'PAXG↔เฉลี่ย',basisLbl:'ส่วนต่าง',histLbl:'ส่วนต่างจากเฉลี่ย (เดโม)',live:false,spotSrc:null};
+}
+
+/* ================= config persistence ================= */
+function saveCfg(){try{localStorage.setItem(LS+'_cfg',JSON.stringify({
+  key:$('#inKey').value.trim(),refresh:+$('#inRefresh').value||60,tf:currentTF}));}catch(e){}}
+function loadCfg(){try{const c=JSON.parse(localStorage.getItem(LS+'_cfg')||'{}');
+  if(c.key)$('#inKey').value=c.key;if(c.refresh)$('#inRefresh').value=c.refresh;
+  if(c.tf && TF_CFG[c.tf]){ currentTF=c.tf;
+    document.querySelectorAll('.tfbtn').forEach(b=>b.classList.toggle('active',b.dataset.tf===c.tf)); }
+}catch(e){}}
+
+/* ================= events ================= */
+$('#btnConnect').addEventListener('click',()=>{saveCfg();startLive();});
+$('#btnStop').addEventListener('click',()=>{stopLive();$('#statusTxt').textContent='หยุดอัปเดตแล้ว';});
+$('#btnDemo').addEventListener('click',()=>{stopLive();render(demoState((Math.random()*1e9)|0));
+  setSrc($('#srcGold'),$('#srcGoldTxt'),'off','ราคาทอง: โหมดเดโม');
+  setSrc($('#srcSpot'),$('#srcSpotTxt'),'off','Spot: โหมดเดโม');
+  $('#statusTxt').textContent='โหมดเดโม — ข้อมูลจำลอง';$('#updTxt').textContent='—';lastUpdate=0;});
+$('#inKey').addEventListener('change',saveCfg);
+$('#btnDemo').addEventListener('click',()=>{stopLive();render(demoState((Math.random()*1e9)|0,currentTF));
+  setSrc($('#srcGold'),$('#srcGoldTxt'),'off','ราคาทอง: โหมดเดโม');
+  setSrc($('#srcSpot'),$('#srcSpotTxt'),'off','Spot: โหมดเดโม');
+  $('#statusTxt').textContent='โหมดเดโม — ข้อมูลจำลอง';$('#updTxt').textContent='—';lastUpdate=0;});
+$('#btnApply').addEventListener('click',()=>{
+  stopLive();
+  const open=+$('#inOpen').value,spot=+$('#inSpot').value,fut=+$('#inFut').value,sig=+$('#inSigma').value;
+  if(![open,fut,sig].every(x=>isFinite(x)&&x>0))return;
+  const basisNow=(isFinite(spot)&&spot>0)?fut-spot:0;
+  const hist=accumBasis(basisNow,currentTF);const sd=std(hist)||Math.max(1,Math.abs(basisNow)*0.3||1);
+  const cfg=TF_CFG[currentTF];
+  const st={open,spotNow:(isFinite(spot)&&spot>0)?spot:null,futNow:fut,basisNow,basisMa50:mean(hist.slice(-50)),
+    z:(basisNow-mean(hist))/sd,sigma:sig,basisHist:hist,basisLatest:basisNow,
+    regimes:{WIDE:{ret:0,n:0},NARROW:{ret:0,n:0},NORMAL:{ret:0,n:0}},curRegime:'NORMAL',regNote:'· ค่าที่กรอกเอง',regimeH:cfg.regimeH,
+    candles:0,timeframe:cfg.label,sessionLabel:cfg.sessionLabelTH,lookbackDays:0,sessionTime:fmtSess(new Date()),updatedAt:Date.now(),
+    legName:'Futures',spotName:'Spot',pairLbl:'Spot↔Futures',basisLbl:'BASIS',histLbl:'ประวัติ BASIS',live:false,spotSrc:null};
+  render(st);$('#statusTxt').textContent='ค่าที่กรอกเอง';
+});
+
+/* ================= debug log ================= */
+function logLine(msg){
+  const box=$('#logBox'); if(!box)return;
+  const t=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  box.textContent += '['+t+'] '+msg+'\n';
+  box.scrollTop = box.scrollHeight;
+}
+function maskKey(k){ return k ? k.slice(0,4)+'…'+k.slice(-4)+' (ยาว '+k.length+' ตัว)' : '(ไม่ได้ใส่)'; }
+
+async function jgetLogged(url, label, ms){
+  ms = ms || 9000;
+  try{
+    const r = await Promise.race([ fetch(url,{headers:{'Accept':'application/json'}}), timeoutAfter(ms) ]);
+    const txt = await r.text();
+    if(!r.ok){ logLine('✗ '+label+': HTTP '+r.status+' — '+txt.slice(0,160)); throw new Error('HTTP '+r.status); }
+    var data; try{ data=JSON.parse(txt); }catch(e){ logLine('✗ '+label+': ตอบกลับไม่ใช่ JSON — '+txt.slice(0,160)); throw e; }
+    if(data && data.status==='error'){ logLine('✗ '+label+': API error — '+(data.message||txt.slice(0,160))); throw new Error(data.message||'api error'); }
+    logLine('✓ '+label+': เชื่อมต่อสำเร็จ');
+    return data;
+  }catch(e){
+    if(e.message && e.message.indexOf('timeout')===0) logLine('✗ '+label+': หมดเวลา ('+e.message+') — เน็ตช้าหรือถูกบล็อก');
+    else if(!(e.message && e.message.indexOf('HTTP')===0)) logLine('✗ '+label+': '+(e.message||e)+' (โดน CORS บล็อกหรือเน็ตเข้าไม่ถึง)');
+    throw e;
+  }
+}
+
+async function testAllFeeds(){
+  $('#logBox').textContent='';
+  logLine('เริ่มทดสอบ…');
+  const key=$('#inKey').value.trim();
+  logLine('Twelve Data key: '+maskKey(key));
+
+  try{ await jgetLogged('https://api.exchange.coinbase.com/products/PAXG-USD/ticker','Coinbase (PAXG)'); }catch(e){}
+  try{ await jgetLogged('https://api.kraken.com/0/public/Ticker?pair=PAXGUSD','Kraken (PAXG)'); }catch(e){}
+  try{ await jgetLogged('https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT','Binance (PAXG)'); }catch(e){}
+
+  if(key){
+    try{ await jgetLogged('https://api.twelvedata.com/price?symbol=XAU/USD&apikey='+encodeURIComponent(key),'Twelve Data (XAU/USD)'); }catch(e){}
+  } else {
+    logLine('— ข้าม Twelve Data: ยังไม่ได้ใส่คีย์ —');
+  }
+
+  try{ await jgetLogged('https://data-asg.goldprice.org/dbXRates/USD','goldprice.org (fallback Spot)'); }catch(e){}
+
+  logLine('ทดสอบเสร็จ — ดูผลด้านบน ✓ = ติด, ✗ = ไม่ติด (พร้อมสาเหตุ)');
+}
+$('#btnTest').addEventListener('click', testAllFeeds);
+$('#btnClearLog').addEventListener('click', function(){ $('#logBox').textContent=''; });
+
+loadCfg();
+render(demoState(7,currentTF)); // initial paint while connecting
+startLive();          // auto-start live on load
+// (กดปุ่ม "ทดสอบทุกฟีดตอนนี้" เองได้ถ้าต้องการเช็คการเชื่อมต่อ — ไม่รันอัตโนมัติแล้ว
+//  เพื่อไม่ให้กินโควต้า Twelve Data ฟรีโดยไม่จำเป็นทุกครั้งที่เปิดหน้า)
+</script>
+</body>
+</html>
